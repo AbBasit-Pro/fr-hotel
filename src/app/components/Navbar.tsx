@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
+import Image from "next/image";
 
 export default function DashboardSidebar() {
   const pathname = usePathname();
@@ -51,11 +52,9 @@ export default function DashboardSidebar() {
       >
         {/* Logo */}
         <div className="flex items-center space-x-2 px-6 py-4 border-b border-gray-300 dark:border-gray-700">
-          <img
-            src="/logo.jpg"
-            alt="Hotel Logo"
-            className="h-12 w-12 rounded-full shadow-md"
-          />
+           
+
+          <Image src="/logo.jpg" width={100} height={100} alt="logo" className="h-12 w-12 rounded-full shadow-md" />
           <span className="text-lg font-bold">Le Aura Grand Events & Hotel</span>
         </div>
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import Image from "next/image";
 
 interface Guest {
   _id: string;
@@ -19,28 +20,29 @@ interface Guest {
   reference?: string;
   expiryDate?: string;
   address?: string;
-  identityAttachment?: string; // image path
+  identityAttachment?: string; // image filename
   createdAt: string;
   updatedAt: string;
 }
 
 export default function GuestsPage() {
   const { token } = useAuth();
+  const router = useRouter();
+
   const [guests, setGuests] = useState<Guest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
-  const router = useRouter();
 
   // Redirect if not authenticated
   useEffect(() => {
-    if (!token) {
-      router.push("/login");
-    }
+    if (!token) router.push("/login");
   }, [token, router]);
 
   // Fetch guests
-  const fetchGuests = async () => {
+  const fetchGuests = useCallback(async () => {
+    if (!token) return;
+
     try {
       setLoading(true);
       const response = await fetch("http://localhost:5000/api/guests", {
@@ -49,25 +51,25 @@ export default function GuestsPage() {
         },
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch guests");
-      }
+      if (!response.ok) throw new Error("Failed to fetch guests");
 
-      const data = await response.json();
-      setGuests(data);
+      const data: unknown = await response.json();
+      if (Array.isArray(data)) {
+        setGuests(data as Guest[]);
+      } else {
+        throw new Error("Unexpected response format");
+      }
     } catch (err) {
-      setError("Failed to load guests");
       console.error(err);
+      setError("Failed to load guests");
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    if (token) {
-      fetchGuests();
-    }
-  }, [token]);
+    fetchGuests();
+  }, [fetchGuests]);
 
   // Delete guest
   const handleDelete = async (id: string) => {
@@ -81,24 +83,22 @@ export default function GuestsPage() {
         },
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to delete guest");
-      }
+      if (!response.ok) throw new Error("Failed to delete guest");
 
-      setGuests(guests.filter(guest => guest._id !== id));
+      setGuests((prev) => prev.filter((guest) => guest._id !== id));
     } catch (err) {
-      setError("Failed to delete guest");
       console.error(err);
+      setError("Failed to delete guest");
     }
   };
 
   // Filter guests
-  const filteredGuests = guests.filter(guest => {
+  const filteredGuests = guests.filter((guest) => {
     const fullName = `${guest.firstName} ${guest.lastName}`.toLowerCase();
     return (
       fullName.includes(searchTerm.toLowerCase()) ||
-      (guest.guestId?.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (guest.email?.toLowerCase().includes(searchTerm.toLowerCase()))
+      guest.guestId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      guest.email?.toLowerCase().includes(searchTerm.toLowerCase())
     );
   });
 
@@ -158,7 +158,10 @@ export default function GuestsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredGuests.map((guest) => (
-            <div key={guest._id} className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
+            <div
+              key={guest._id}
+              className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow"
+            >
               <div className="p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div>
@@ -167,12 +170,18 @@ export default function GuestsPage() {
                     </h3>
                     <p className="text-gray-600 text-sm">Guest ID: {guest.guestId}</p>
                   </div>
-                  {guest.identityAttachment && (
-                    <img
+                  {guest.identityAttachment ? (
+                    <Image
                       src={`http://localhost:5000/uploads/${guest.identityAttachment}`}
                       alt="ID"
-                      className="w-12 h-12 rounded-full object-cover border"
+                      width={48}
+                      height={48}
+                      className="rounded-full object-cover border"
                     />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-gray-200 border flex items-center justify-center text-gray-400 text-xs">
+                      N/A
+                    </div>
                   )}
                 </div>
 
@@ -219,13 +228,13 @@ export default function GuestsPage() {
         </div>
         <div className="bg-white p-4 rounded-lg shadow">
           <div className="text-2xl font-bold text-green-600">
-            {guests.filter(g => g.nationality?.toLowerCase() === "pakistani").length}
+            {guests.filter((g) => g.nationality?.toLowerCase() === "pakistani").length}
           </div>
           <div className="text-gray-600">Pakistani</div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow">
           <div className="text-2xl font-bold text-purple-600">
-            {guests.filter(g => g.nationality?.toLowerCase() !== "pakistani").length}
+            {guests.filter((g) => g.nationality?.toLowerCase() !== "pakistani").length}
           </div>
           <div className="text-gray-600">Foreign</div>
         </div>

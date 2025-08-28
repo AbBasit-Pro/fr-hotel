@@ -48,7 +48,7 @@ export default function NewGuestPage() {
   };
 
   // ✅ Handle form submit
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     try {
